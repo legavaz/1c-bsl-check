@@ -1,0 +1,39 @@
+{
+  "$schema": "https://1c-syntax.github.io/bsl-language-server/configuration/schema.json",
+  "language": "ru",
+  "sendErrors": "never",
+  "excludePaths": [
+    "**/.git/**",
+    "**/build/**",
+    "**/*.7z",
+    "**/*.zip",
+    "**/node_modules/**"
+  ],
+  "diagnostics": {
+    "computeTrigger": "onSave",
+    "analyzeOnStart": true,
+    "skipSupport": "never",
+    "ordinaryAppSupport": false,
+    "parameters": {
+      "UnknownMember": true,
+      "MissedRequiredParameter": true
+    },
+    "metadata": {
+      "LineLength": {
+        "maxLineLength": 120
+      },
+      "MethodSize": {
+        "maxMethodSize": 200
+      }
+    }
+  },
+  "formatting": {
+    "useKeywordsFormatting": true,
+    "useUpperCaseForOrNotAndKeywords": true,
+    "useOnTypeFormatting": true
+  },
+  "v8platform": {
+    "enabled": true,
+    "binPath": "/opt/1c/bin"
+  }
+}

@@ -1,0 +1,20 @@
+# Артефакты сборки и запуска
+*.log
+__pycache__/
+dist/
+
+# node
+node_modules/
+
+# Локальные секреты и доступы
+DEPLOY.local.md
+*.local.md
+.env
+
+# Временные данные
+*.pyc
+.pytest_cache/
+
+# OS
+Thumbs.db
+.DS_Store
