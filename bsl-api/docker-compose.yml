@@ -1,25 +1,28 @@
-# Стек Portainer «bsl». Переменные задаются в UI Portainer (раздел Environment variables).
-# Токен BSL_SERVICE_TOKEN — только в Portainer, в файлы не записывать.
+﻿# РЎС‚РµРє Portainer В«bslВ». РџРµСЂРµРјРµРЅРЅС‹Рµ Р·Р°РґР°СЋС‚СЃСЏ РІ UI Portainer (СЂР°Р·РґРµР» Environment variables).
+# РўРѕРєРµРЅ BSL_SERVICE_TOKEN вЂ” С‚РѕР»СЊРєРѕ РІ Portainer, РІ С„Р°Р№Р»С‹ РЅРµ Р·Р°РїРёСЃС‹РІР°С‚СЊ.
 services:
   bsl-api:
-    image: bsl-api:1.0.2
+    image: bsl-api:1.0.4
     container_name: bsl-api
     restart: unless-stopped
     ports:
       - "${BSL_PORT:-8080}:8080"
     environment:
-      BSL_SERVICE_TOKEN: ${BSL_SERVICE_TOKEN:?задайте BSL_SERVICE_TOKEN в Portainer}
+      BSL_SERVICE_TOKEN: ${BSL_SERVICE_TOKEN:?Р·Р°РґР°Р№С‚Рµ BSL_SERVICE_TOKEN РІ Portainer}
       BSL_TIMEOUT_SEC: ${BSL_TIMEOUT_SEC:-120}
       BSL_MAX_BYTES: ${BSL_MAX_BYTES:-2097152}
       BSL_RETENTION_DAYS: ${BSL_RETENTION_DAYS:-30}
       BSL_JIRA_BASE_URL: ${BSL_JIRA_BASE_URL:-}
+      # lsp вЂ” С‚С‘РїР»С‹Р№ РґРІРёР¶РѕРє РІРЅСѓС‚СЂРё РєРѕРЅС‚РµР№РЅРµСЂР° (Р±С‹СЃС‚СЂРѕ), batch вЂ” СЂР°Р·РѕРІС‹Р№ java -jar analyze
+      BSL_ENGINE: ${BSL_ENGINE:-lsp}
     volumes:
-      # конфиг правил (общий с batch-проверкой)
+      # РєРѕРЅС„РёРі РїСЂР°РІРёР» (РѕР±С‰РёР№ СЃ batch-РїСЂРѕРІРµСЂРєРѕР№)
       - /home/kali/bsl-docker/config:/config:ro
-      # hbk платформы 1С (type-aware), обновляется скриптом sync-platform-hbk.ps1
+      # hbk РїР»Р°С‚С„РѕСЂРјС‹ 1РЎ (type-aware), РѕР±РЅРѕРІР»СЏРµС‚СЃСЏ СЃРєСЂРёРїС‚РѕРј sync-platform-hbk.ps1
       - /home/kali/bsl-platform/bin:/opt/1c/bin:ro
       - bsl-data:/data
-    mem_limit: 3g
+    # движок живёт в том же контейнере: JVM + приложение
+    mem_limit: 4g
 
 volumes:
   bsl-data:

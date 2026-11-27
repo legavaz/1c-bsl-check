@@ -19,8 +19,8 @@ docker exec bsl-api python3 -c "import sqlite3; c=sqlite3.connect('/data/journal
 echo "== метка в логах контейнера (ожидаем 0)"
 docker logs bsl-api 2>&1 | grep -c "${MARK}" || true
 
-echo "== метка во временных каталогах анализа (ожидаем 0)"
-docker exec bsl-api sh -c "grep -rl '${MARK}' /tmp/bsl 2>/dev/null | wc -l"
+echo "== метка во временных каталогах (ожидаем 0)"
+docker exec bsl-api sh -c "grep -rl '${MARK}' /tmp/bsl /tmp/bsl-engine 2>/dev/null | wc -l"
 
 echo "== метка в файлах данных (ожидаем 0)"
 docker exec bsl-api sh -c "grep -rl '${MARK}' /data 2>/dev/null | wc -l"

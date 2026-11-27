@@ -80,7 +80,7 @@ cd /home/kali/bsl-docker
 
 ## 2. Сервис проверки и веб-интерфейс
 
-Каталог на VM: `/home/kali/bsl-api`. Образ: `bsl-api:1.0.2`, стек Portainer: `bsl`.
+Каталог на VM: `/home/kali/bsl-api`. Образ: `bsl-api:1.0.4`, стек Portainer: `bsl`.
 
 ### 2.1. Скопировать файлы и собрать образ
 
@@ -92,7 +92,7 @@ scp -r "E:\project\1c-bsl-check\bsl-api" kali@kali:/home/kali/
 ```bash
 # на VM
 cd /home/kali/bsl-api
-docker build -t bsl-api:1.0.2 .
+docker build -t bsl-api:1.0.4 .
 ```
 
 ### 2.2. Задать токен
@@ -134,7 +134,8 @@ python3 deploy-portainer.py \
 curl http://192.168.1.51:8080/health
 ```
 
-Ожидаем `{"status":"ok", … "user_max":150, "ticket_max":50, …}`.
+Ожидаем `{"status":"ok", … "user_max":150, "ticket_max":50, "engine":"lsp", "engine_alive":true …}`.
+`engine_alive` может быть `false` первые секунды после старта — движок поднимается в фоне.
 
 Затем:
 
@@ -156,6 +157,7 @@ bash tests/run-smoke-remote.sh      # полный смоук-тест, токе
 | `BSL_TIMEOUT_SEC` | `120` | таймаут проверки |
 | `BSL_RETENTION_DAYS` | `30` | срок хранения журнала |
 | `BSL_JIRA_BASE_URL` | пусто | адрес Jira для ссылок на тикеты в `/ui` |
+| `BSL_ENGINE` | `lsp` | `lsp` — тёплый движок (быстро), `batch` — разовый запуск |
 
 ---
 
@@ -239,7 +241,9 @@ npm install
 | `422` без поля в ответе | не передан `user` или превышены длины (`user` 150, `ticket` 50) |
 | Порт 8080 занят | задать `BSL_PORT` в стеке и обновить стек |
 | `useradd: UID 1000 is not unique` | в Dockerfile не должно быть `-u 1000` |
-| Проверка идёт ~20 с | норма: каждый вызов запускает JVM и разбирает hbk |
+| Проверка идёт ~20 с | включён `BSL_ENGINE=batch`; для скорости верните `lsp` |
+| Первая проверка ~4 с, далее 40–60 мс | норма для тёплого движка |
+| `UnknownMember` не срабатывает | в рабочем каталоге нет локального `.bsl-language-server.json` (сервис кладёт его сам) |
 
 ---
 

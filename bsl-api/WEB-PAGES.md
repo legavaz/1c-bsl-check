@@ -34,7 +34,7 @@
 
 | Метод | Путь | Авторизация | Параметры / тело | Ответы | Что возвращает |
 |---|---|---|---|---|---|
-| GET | `/health` | нет | — | `200` | статус, `retention_days`, `timeout_sec`, `max_bytes`, `user_max`, `ticket_max`, `jira_base_url` |
+| GET | `/health` | нет | — | `200` | статус, `retention_days`, `timeout_sec`, `max_bytes`, `user_max`, `ticket_max`, `jira_base_url`, `engine`, `engine_alive` |
 | POST | `/check` | Bearer | JSON: `text` (обязательно), `user` (обязательно, до 150), `filename` (по умолчанию `Module.bsl`), `ticket` (необязательно, до 50) | `200`, `422` | результат проверки текста |
 | POST | `/check/file` | Bearer | multipart: `file` (обязательно), `user` (обязательно, до 150), `ticket` (необязательно, до 50) | `200`, `422` | результат проверки файла |
 | GET | `/api/stats` | Bearer | `days` (по умолчанию `30`), `user`, `ticket` (фильтры) | `200`, `422` | сводка: проверки, доля валидных, ошибки, по дням, `by_user`, `by_ticket`, частые коды, `values` |

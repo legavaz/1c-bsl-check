@@ -6,6 +6,7 @@ import os
 import re
 import shutil
 import subprocess
+import threading
 import time
 import uuid
 from pathlib import Path
@@ -15,6 +16,7 @@ from fastapi.responses import HTMLResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
+from .engine import EngineError, LspEngine
 from .journal import TICKET_MAX, USER_MAX, Journal
 from .normalize import normalize
 
@@ -28,6 +30,9 @@ JIRA_BASE_URL = os.environ.get("BSL_JIRA_BASE_URL", "")
 JAR = "/opt/bsl/bsl-language-server.jar"
 WORK = Path(os.environ.get("BSL_WORK", "/tmp/bsl"))
 DATA = Path(os.environ.get("BSL_DATA", "/data"))
+# lsp — тёплый движок (быстро), batch — разовый java -jar analyze (медленно, но без долгой памяти)
+ENGINE_MODE = os.environ.get("BSL_ENGINE", "lsp").strip().lower()
+ENGINE_WORK = Path(os.environ.get("BSL_ENGINE_WORK", "/tmp/bsl-engine"))
 
 if not TOKEN:
     raise RuntimeError("BSL_SERVICE_TOKEN не задан")
@@ -35,9 +40,25 @@ if not TOKEN:
 FILENAME_RE = re.compile(r"^[\w .\-]{1,120}\.(bsl|os)$", re.IGNORECASE)
 CONTROL_RE = re.compile(r"[\x00-\x1f\x7f]")
 
-app = FastAPI(title="BSL check service", version="1.0.2")
+app = FastAPI(title="BSL check service", version="1.0.3")
 journal = Journal(DATA / "journal.db", RETENTION_DAYS)
 WORK.mkdir(parents=True, exist_ok=True)
+engine = LspEngine(ENGINE_WORK, CONFIG, JAVA_OPTS, startup_timeout=180,
+                   request_timeout=TIMEOUT_SEC)
+
+
+@app.on_event("startup")
+def warmup_engine() -> None:
+    if ENGINE_MODE != "lsp":
+        return
+
+    def run() -> None:
+        try:
+            engine.warmup()
+        except Exception:
+            pass  # первый запрос попробует ещё раз
+
+    threading.Thread(target=run, daemon=True).start()
 
 
 bearer = HTTPBearer(auto_error=False, description="Общий токен команды (BSL_SERVICE_TOKEN)")
@@ -82,6 +103,17 @@ def check_filename(name: str) -> str:
 
 
 def run_bsl(files: dict[str, bytes]) -> dict:
+    if ENGINE_MODE == "lsp":
+        try:
+            return engine.check(files)
+        except EngineError as e:
+            raise HTTPException(status_code=504, detail=f"движок BSL: {e}")
+        except Exception as e:  # noqa: BLE001
+            raise HTTPException(status_code=500, detail=f"движок BSL: {e}")
+    return run_bsl_batch(files)
+
+
+def run_bsl_batch(files: dict[str, bytes]) -> dict:
     job = WORK / uuid.uuid4().hex
     src, out = job / "src", job / "out"
     src.mkdir(parents=True)
@@ -152,7 +184,8 @@ class TextCheck(BaseModel):
 def health() -> dict:
     return {"status": "ok", "retention_days": RETENTION_DAYS, "timeout_sec": TIMEOUT_SEC,
             "max_bytes": MAX_BYTES, "user_max": USER_MAX, "ticket_max": TICKET_MAX,
-            "jira_base_url": JIRA_BASE_URL}
+            "jira_base_url": JIRA_BASE_URL, "engine": ENGINE_MODE,
+            "engine_alive": engine.alive() if ENGINE_MODE == "lsp" else False}
 
 
 @app.post("/check", dependencies=[Depends(require_token)])
