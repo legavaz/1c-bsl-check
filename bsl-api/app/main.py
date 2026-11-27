@@ -40,7 +40,7 @@ if not TOKEN:
 FILENAME_RE = re.compile(r"^[\w .\-]{1,120}\.(bsl|os)$", re.IGNORECASE)
 CONTROL_RE = re.compile(r"[\x00-\x1f\x7f]")
 
-app = FastAPI(title="BSL check service", version="1.0.3")
+app = FastAPI(title="BSL check service", version="1.0.4")
 journal = Journal(DATA / "journal.db", RETENTION_DAYS)
 WORK.mkdir(parents=True, exist_ok=True)
 engine = LspEngine(ENGINE_WORK, CONFIG, JAVA_OPTS, startup_timeout=180,

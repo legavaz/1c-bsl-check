@@ -152,7 +152,7 @@ GET /api/journal?limit=100&offset=0&user=lega
 3. Сборка образа сервиса на VM:
    ```bash
    cd /home/kali/bsl-api        # Dockerfile, requirements.txt, app/
-   docker build -t bsl-api:1.0.2 .
+   docker build -t bsl-api:1.0.4 .
    ```
 4. Стек в Portainer: **Stacks → Add stack → Web editor**, содержимое `docker-compose.yml`.
    В **Environment variables** добавить `BSL_SERVICE_TOKEN` (значение в `DEPLOY.local.md`), при необходимости `BSL_PORT`, `BSL_JIRA_BASE_URL`.
@@ -216,7 +216,7 @@ cd "E:\project\1c-bsl-check\bsl-server"
 | `app/journal.py` | журнал SQLite, миграция, статистика, разбивки |
 | `app/ui.html` | веб-страница журнала и аналитики |
 | `Dockerfile` | образ поверх `bsl-language-server:latest` (+python, uvicorn) |
-| `docker-compose.yml` | стек для Portainer (тег `bsl-api:1.0.2`) |
+| `docker-compose.yml` | стек для Portainer (тег `bsl-api:1.0.4`) |
 | `deploy-portainer.py` | создание и обновление стека через API Portainer |
 | `WEB-PAGES.md` | все адреса сервиса и страницы |
 | `requirements.txt` | fastapi, uvicorn, python-multipart |

@@ -25,7 +25,6 @@
 | `bsl-api/` | HTTP-сервис: API, журнал, статистика, страница `/ui`, Swagger |
 | `bsl-mcp/` | MCP-сервер «BSL check lega» для OpenCode (HTTP-клиент к `bsl-api`) |
 | `INSTALL.md` | установка с нуля: сервер → сервис → MCP |
-| `TASK.md` | состояние задачи, решения и открытые вопросы |
 
 ## Быстрый старт
 
@@ -36,7 +35,7 @@
 cd /home/kali/bsl-docker && docker build -t bsl-language-server:latest .
 
 # 2. на VM: собрать и развернуть сервис (стек bsl в Portainer)
-cd /home/kali/bsl-api && docker build -t bsl-api:1.0.2 .
+cd /home/kali/bsl-api && docker build -t bsl-api:1.0.4 .
 ```
 
 Проверка:

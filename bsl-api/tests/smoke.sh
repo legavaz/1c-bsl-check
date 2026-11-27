@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Смоук-тест сервиса bsl-api (v1.0.2: обязательный user, необязательный ticket).
+# Смоук-тест сервиса bsl-api (обязательный user, необязательный ticket).
 # Запуск на VM:  bash smoke.sh <token> [port]
 # Токен передаётся аргументом и нигде не сохраняется.
 set -uo pipefail
