@@ -54,8 +54,16 @@
 - Каталог `/home/kali/bsl-api` на VM — **не git-клон**: изменённые файлы копируются вручную
   (`scp`), затем образ пересобирается. После правок в репозитории синхронизируйте файлы,
   иначе стенд разойдётся с `main`.
-- Пароль Portainer для `deploy-portainer.py` — `/home/kali/.portainer.pass` (chmod 600);
-  токен сервиса — `/home/kali/bsl-api/.token`.
+- Пароль Portainer на VM **не хранится**. Перед деплоем создайте файл из `DEPLOY.local.md`,
+  после деплоя удалите:
+
+  ```bash
+  umask 077; printf %s '<пароль>' > /home/kali/.portainer.pass
+  # ... deploy-portainer.py ...
+  rm -f /home/kali/.portainer.pass
+  ```
+
+- Токен сервиса для смоук-теста — `/home/kali/bsl-api/.token` (chmod 600).
 - Пути на VM: hbk платформы `/home/kali/bsl-platform/bin`, конфиг правил
   `/home/kali/bsl-docker/config`, журнал — в томе `bsl-data` (`/data/journal.db`).
 
