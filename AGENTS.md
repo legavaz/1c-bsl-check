@@ -48,3 +48,22 @@
 - Журнал: SQLite, 30 дней, текст кода не сохраняется.
 - Движок: один долгоживущий процесс BSL LS (`lsp`, `app/engine.py`); первая проверка после старта ~4 с, дальше 40–60 мс. Режим `BSL_ENGINE=batch` (~20 с на вызов) — только для отката.
 - MCP: `npm install` в `bsl-mcp`, переменная `BSL_SERVICE_TOKEN`, перезапуск OpenCode обязателен.
+
+## Деплой на VM
+
+- Каталог `/home/kali/bsl-api` на VM — **не git-клон**: изменённые файлы копируются вручную
+  (`scp`), затем образ пересобирается. После правок в репозитории синхронизируйте файлы,
+  иначе стенд разойдётся с `main`.
+- Пароль Portainer для `deploy-portainer.py` — `/home/kali/.portainer.pass` (chmod 600);
+  токен сервиса — `/home/kali/bsl-api/.token`.
+- Пути на VM: hbk платформы `/home/kali/bsl-platform/bin`, конфиг правил
+  `/home/kali/bsl-docker/config`, журнал — в томе `bsl-data` (`/data/journal.db`).
+
+```bash
+cd /home/kali/bsl-api
+docker build -t bsl-api:1.0.4 .
+python3 deploy-portainer.py --url http://localhost:9000 --user opencode \
+  --password-file /home/kali/.portainer.pass --token-file /home/kali/bsl-api/.token \
+  --compose docker-compose.yml --stack bsl
+bash tests/run-smoke-remote.sh
+```

@@ -11,9 +11,6 @@ DEPLOY.local.md
 *.local.md
 .env
 
-# Локальный контекст работы (не публикуется)
-CONTEXT.md
-
 # Временные данные
 *.pyc
 .pytest_cache/
