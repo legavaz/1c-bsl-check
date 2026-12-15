@@ -7,7 +7,7 @@
  *   - text, filename   — текст модуля, отправляется в POST /check
  *
  * Настройки — переменные окружения (токен не хранится в файлах проекта):
- *   BSL_SERVICE_URL    — адрес сервиса, по умолчанию http://192.168.1.51:8080
+ *   BSL_SERVICE_URL    — адрес сервиса, по умолчанию http://192.168.1.62:8080
  *   BSL_SERVICE_TOKEN  — общий токен команды (обязателен)
  */
 
@@ -18,7 +18,7 @@ import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 
-const BASE_URL = (process.env.BSL_SERVICE_URL || "http://192.168.1.51:8080").replace(/\/+$/, "");
+const BASE_URL = (process.env.BSL_SERVICE_URL || "http://192.168.1.62:8080").replace(/\/+$/, "");
 const TOKEN = process.env.BSL_SERVICE_TOKEN || "";
 const TIMEOUT_MS = parseInt(process.env.BSL_CLIENT_TIMEOUT_MS || "180000", 10);
 

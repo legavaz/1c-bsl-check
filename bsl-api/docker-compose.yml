@@ -2,7 +2,7 @@
 # РўРѕРєРµРЅ BSL_SERVICE_TOKEN вЂ” С‚РѕР»СЊРєРѕ РІ Portainer, РІ С„Р°Р№Р»С‹ РЅРµ Р·Р°РїРёСЃС‹РІР°С‚СЊ.
 services:
   bsl-api:
-    image: bsl-api:1.0.4
+    image: bsl-api:1.0.5
     container_name: bsl-api
     restart: unless-stopped
     ports:

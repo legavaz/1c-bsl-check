@@ -11,13 +11,13 @@
 
 | Что | Где | Проверка |
 |---|---|---|
-| VM `kali` с Docker, `192.168.1.51` | VirtualBox | `ssh kali@kali 'docker ps'` |
-| SSH-ключ | `C:\Users\lega\.ssh\opencode_vm` | `ssh -i ... kali@kali hostname` |
+| VM `ubuntu-server` с Docker, `192.168.1.62` | VMware | `ssh lega@192.168.1.62 'docker ps'` |
+| SSH-ключ | `C:\Users\lega\.ssh\opencode_vm` | `ssh -i ... lega@192.168.1.62 hostname` |
 | Git for Windows (даёт `ssh.exe`, `scp.exe`) | Windows | `Test-Path 'C:\Program Files\Git\usr\bin\ssh.exe'` |
 | Node.js 18+ | Windows (клиент MCP) | `node --version` |
 | Пакеты BSL LS (`.deb` или готовый jar) | `1с install - deb/` | — |
 | Платформа 1С (hbk) | `C:\Program Files\1cv8\8.3.27.2342\bin` | 80 файлов `*.hbk` |
-| Portainer | VM, `http://192.168.1.51:9000` | вход `opencode` |
+| Portainer | VM, `http://192.168.1.62:9000` | вход `opencode` |
 
 Порядок установки: **сервер → сервис API → MCP**. Каждый этап заканчивается проверкой.
 
@@ -33,7 +33,7 @@
 # на Windows (Git bash): скопировать jar
 scp -i /c/Users/lega/.ssh/opencode_vm \
   "/c/tools/bsl/bsl-language-server.jar" \
-  kali@kali:/home/kali/bsl-docker/dist/
+  lega@192.168.1.62:/home/kali/bsl-docker/dist/
 ```
 
 ```bash
@@ -49,7 +49,7 @@ docker run --rm bsl-language-server:latest version    # ожидаем: version:
 
 ```powershell
 # на Windows
-cd "E:\project\1c-bsl-check\bsl-server"
+cd "D:\project\1c-bsl-check\bsl-server"
 .\sync-platform-hbk.ps1                        # версия 8.3.27.2342 по умолчанию
 .\sync-platform-hbk.ps1 -Version 8.3.27.2214
 ```
@@ -59,7 +59,7 @@ cd "E:\project\1c-bsl-check\bsl-server"
 Проверка:
 
 ```bash
-ssh kali@kali 'ls /home/kali/bsl-platform/bin | wc -l'   # 80
+ssh lega@192.168.1.62 'ls /home/kali/bsl-platform/bin | wc -l'   # 80
 ```
 
 ### 1.3. Проверить batch-проверку (необязательно)
@@ -80,19 +80,19 @@ cd /home/kali/bsl-docker
 
 ## 2. Сервис проверки и веб-интерфейс
 
-Каталог на VM: `/home/kali/bsl-api`. Образ: `bsl-api:1.0.4`, стек Portainer: `bsl`.
+Каталог на VM: `/home/kali/bsl-api`. Образ: `bsl-api:1.0.5`, стек Portainer: `bsl`.
 
 ### 2.1. Скопировать файлы и собрать образ
 
 ```bash
 # на Windows
-scp -r "E:\project\1c-bsl-check\bsl-api" kali@kali:/home/kali/
+scp -r "D:\project\1c-bsl-check\bsl-api" lega@192.168.1.62:/home/kali/
 ```
 
 ```bash
 # на VM
 cd /home/kali/bsl-api
-docker build -t bsl-api:1.0.4 .
+docker build -t bsl-api:1.0.5 .
 ```
 
 ### 2.2. Задать токен
@@ -131,7 +131,7 @@ python3 deploy-portainer.py \
 ### 2.4. Проверить сервис
 
 ```bash
-curl http://192.168.1.51:8080/health
+curl http://192.168.1.62:8080/health
 ```
 
 Ожидаем `{"status":"ok", … "user_max":150, "ticket_max":50, "engine":"lsp", "engine_alive":true …}`.
@@ -142,11 +142,12 @@ curl http://192.168.1.51:8080/health
 ```bash
 cd /home/kali/bsl-api
 bash tests/run-smoke-remote.sh      # полный смоук-тест, токен берётся из .token
+bash tests/tokens-smoke.sh "$(cat .token)"   # персональные токены и рабочий пул
 ```
 
 Открыть в браузере:
-- `http://192.168.1.51:8080/ui` — журнал и аналитика (ввести токен);
-- `http://192.168.1.51:8080/docs` — Swagger (кнопка Authorize).
+- `http://192.168.1.62:8080/ui` — журнал и аналитика (ввести токен);
+- `http://192.168.1.62:8080/docs` — Swagger (кнопка Authorize).
 
 ### 2.5. Необязательные настройки
 
@@ -159,16 +160,37 @@ bash tests/run-smoke-remote.sh      # полный смоук-тест, токе
 | `BSL_JIRA_BASE_URL` | пусто | адрес Jira для ссылок на тикеты в `/ui` |
 | `BSL_ENGINE` | `lsp` | `lsp` — тёплый движок (быстро), `batch` — разовый запуск |
 
+### 2.6. Персональные токены и рабочий пул
+
+Мастер-токен `BSL_SERVICE_TOKEN` управляет персональными токенами через `/api/tokens`:
+
+```bash
+# создать токен для пользователя lega (сразу включается в рабочий пул)
+curl -s -X POST http://192.168.1.62:8080/api/tokens \
+  -H "Authorization: Bearer $BSL_SERVICE_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"user":"lega","name":"ноутбук"}'
+
+curl -s http://192.168.1.62:8080/api/tokens -H "Authorization: Bearer $BSL_SERVICE_TOKEN"
+curl -s -X POST http://192.168.1.62:8080/api/tokens/<id>/disable -H "Authorization: Bearer $BSL_SERVICE_TOKEN"
+curl -s -X POST http://192.168.1.62:8080/api/tokens/<id>/enable  -H "Authorization: Bearer $BSL_SERVICE_TOKEN"
+curl -s -X DELETE http://192.168.1.62:8080/api/tokens/<id> -H "Authorization: Bearer $BSL_SERVICE_TOKEN"
+```
+
+Токен привязан к `user`: при вызове `/check` с ним поле `user` можно не передавать, а переданное чужое имя вернёт `403`.
+Значение токена показывается один раз; в `/data/tokens.db` хранится только SHA-256-хэш.
+Отключённый токен (`disable` или `enabled: false` при создании) получает `401` до `enable`.
+
 ---
 
 ## 3. MCP для OpenCode
 
-Каталог: `E:\project\1c-bsl-check\bsl-mcp` (Windows). Имя сервера в протоколе — «BSL check lega».
+Каталог: `D:\project\1c-bsl-check\bsl-mcp` (Windows). Имя сервера в протоколе — «BSL check lega».
 
 ### 3.1. Зависимости
 
 ```powershell
-cd "E:\project\1c-bsl-check\bsl-mcp"
+cd "D:\project\1c-bsl-check\bsl-mcp"
 npm install
 ```
 
@@ -177,7 +199,7 @@ npm install
 ```powershell
 [Environment]::SetEnvironmentVariable('BSL_SERVICE_TOKEN', '<ТОКЕН>', 'User')
 # при необходимости:
-[Environment]::SetEnvironmentVariable('BSL_SERVICE_URL', 'http://192.168.1.51:8080', 'User')
+[Environment]::SetEnvironmentVariable('BSL_SERVICE_URL', 'http://192.168.1.62:8080', 'User')
 ```
 
 Имя пользователя для журнала MCP определяет сам (`USERNAME` Windows). Переопределить:
@@ -220,13 +242,14 @@ npm install
 |---|---|---|
 | Образ BSL | `docker run --rm bsl-language-server:latest version` | `1.0.7` |
 | hbk на VM | `ls /home/kali/bsl-platform/bin \| wc -l` | `80` |
-| Сервис жив | `curl http://192.168.1.51:8080/health` | `status: ok` |
+| Сервис жив | `curl http://192.168.1.62:8080/health` | `status: ok` |
 | Авторизация | запрос без токена | `401` |
 | Проверка работает | текст с ошибкой через `/check` | `valid: false`, есть `errors` |
 | Обязательный `user` | запрос без `user` | `422` |
-| Журнал | `http://192.168.1.51:8080/ui` | есть записи |
-| Swagger | `http://192.168.1.51:8080/docs` | кнопка Authorize |
+| Журнал | `http://192.168.1.62:8080/ui` | есть записи |
+| Swagger | `http://192.168.1.62:8080/docs` | кнопка Authorize |
 | MCP | вызов `check_bsl` из OpenCode | `ok: true`, `user` заполнен |
+| Персональные токены | `POST /api/tokens` с мастер-токеном → `/check` персональным токеном | `201`; `/check 200`, `user` = владелец |
 
 ---
 
@@ -237,7 +260,9 @@ npm install
 | `Permission denied /reports/...` | запуск не под нужным uid; в `bsl.sh` уже `--user $(id -u):$(id -g)` |
 | `No 1C platform installations found` | hbk не примонтированы (batch-режим) либо пустой `/opt/1c/bin` в `bsl-api` |
 | MCP: «не задан BSL_SERVICE_TOKEN» | OpenCode запущен до установки переменной — перезапустить |
-| MCP: `HTTP 401` | токен в переменной не совпадает с токеном стека |
+| MCP: `HTTP 401` | токен в переменной не совпадает с токеном стека, либо персональный токен отключён |
+| `403` на `/api/tokens` | управление пулом доступно только мастер-токену `BSL_SERVICE_TOKEN` |
+| `403 user не совпадает с владельцем токена` | персональный токен привязан к `user`: не передавайте `user` или укажите владельца (для MCP — `BSL_USER`) |
 | `422` без поля в ответе | не передан `user` или превышены длины (`user` 150, `ticket` 50) |
 | Порт 8080 занят | задать `BSL_PORT` в стеке и обновить стек |
 | `useradd: UID 1000 is not unique` | в Dockerfile не должно быть `-u 1000` |

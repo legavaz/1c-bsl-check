@@ -9,6 +9,7 @@ import subprocess
 import threading
 import time
 import uuid
+from dataclasses import dataclass
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
@@ -19,6 +20,7 @@ from pydantic import BaseModel, Field
 from .engine import EngineError, LspEngine
 from .journal import TICKET_MAX, USER_MAX, Journal
 from .normalize import normalize
+from .tokens import TOKEN_NAME_MAX, TokenStore
 
 TOKEN = os.environ.get("BSL_SERVICE_TOKEN", "")
 MAX_BYTES = int(os.environ.get("BSL_MAX_BYTES", str(2 * 1024 * 1024)))
@@ -40,8 +42,9 @@ if not TOKEN:
 FILENAME_RE = re.compile(r"^[\w .\-]{1,120}\.(bsl|os)$", re.IGNORECASE)
 CONTROL_RE = re.compile(r"[\x00-\x1f\x7f]")
 
-app = FastAPI(title="BSL check service", version="1.0.4")
+app = FastAPI(title="BSL check service", version="1.0.5")
 journal = Journal(DATA / "journal.db", RETENTION_DAYS)
+tokens = TokenStore(DATA / "tokens.db")
 WORK.mkdir(parents=True, exist_ok=True)
 engine = LspEngine(ENGINE_WORK, CONFIG, JAVA_OPTS, startup_timeout=180,
                    request_timeout=TIMEOUT_SEC)
@@ -61,16 +64,48 @@ def warmup_engine() -> None:
     threading.Thread(target=run, daemon=True).start()
 
 
-bearer = HTTPBearer(auto_error=False, description="Общий токен команды (BSL_SERVICE_TOKEN)")
+bearer = HTTPBearer(
+    auto_error=False,
+    description="Мастер-токен BSL_SERVICE_TOKEN или персональный токен из /api/tokens",
+)
 
 
-def require_token(
+@dataclass(frozen=True)
+class AuthContext:
+    kind: str  # "master" | "token"
+    user: str | None = None
+    token_id: int | None = None
+
+
+def require_auth(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer),
-) -> None:
+) -> AuthContext:
     if credentials is None or credentials.scheme.lower() != "bearer":
         raise HTTPException(status_code=401, detail="нужен заголовок Authorization: Bearer <token>")
-    if not hmac.compare_digest(credentials.credentials, TOKEN):
+    raw = credentials.credentials
+    if hmac.compare_digest(raw.encode("utf-8"), TOKEN.encode("utf-8")):
+        return AuthContext(kind="master")
+    row = tokens.find_active(raw)
+    if row is None:
         raise HTTPException(status_code=401, detail="неверный токен")
+    return AuthContext(kind="token", user=row["user"], token_id=row["id"])
+
+
+def require_master(auth: AuthContext = Depends(require_auth)) -> AuthContext:
+    if auth.kind != "master":
+        raise HTTPException(status_code=403, detail="нужен мастер-токен (BSL_SERVICE_TOKEN)")
+    return auth
+
+
+def resolve_user(raw: str | None, auth: AuthContext) -> str:
+    """Для персонального токена user берётся из токена; несовпадение — 403."""
+    if auth.kind == "token":
+        provided = (raw or "").strip()
+        if provided and provided != auth.user:
+            raise HTTPException(status_code=403,
+                                detail="user не совпадает с владельцем токена")
+        return auth.user or ""
+    return clean_user(raw)
 
 
 def clean_user(raw: str | None) -> str:
@@ -92,6 +127,16 @@ def clean_ticket(raw: str | None) -> str:
         raise HTTPException(status_code=422, detail=f"поле ticket длиннее {TICKET_MAX} символов")
     if CONTROL_RE.search(value):
         raise HTTPException(status_code=422, detail="поле ticket содержит недопустимые символы")
+    return value
+
+
+def clean_token_name(raw: str | None) -> str:
+    """Необязательное имя (комментарий) токена: до 100 символов."""
+    value = (raw or "").strip()
+    if len(value) > TOKEN_NAME_MAX:
+        raise HTTPException(status_code=422, detail=f"поле name длиннее {TOKEN_NAME_MAX} символов")
+    if CONTROL_RE.search(value):
+        raise HTTPException(status_code=422, detail="поле name содержит недопустимые символы")
     return value
 
 
@@ -174,10 +219,21 @@ def do_check(request: Request, files: dict[str, bytes], source: str,
 class TextCheck(BaseModel):
     filename: str = Field(default="Module.bsl", max_length=120)
     text: str = Field(min_length=1)
-    user: str = Field(min_length=1, max_length=USER_MAX,
-                      description="Имя пользователя (обязательно), до 150 символов")
+    user: str | None = Field(
+        default=None, max_length=USER_MAX,
+        description="Имя пользователя: обязательно для мастер-токена; для персонального берётся из токена",
+    )
     ticket: str | None = Field(default=None, max_length=TICKET_MAX,
                                description="Номер задачи в Jira (необязательно), до 50 символов")
+
+
+class TokenCreate(BaseModel):
+    user: str = Field(min_length=1, max_length=USER_MAX,
+                      description="Владелец токена (подставляется в user проверок)")
+    name: str | None = Field(default=None, max_length=TOKEN_NAME_MAX,
+                             description="Комментарий/название токена (необязательно)")
+    enabled: bool = Field(default=True,
+                          description="Сразу включить токен в рабочий пул")
 
 
 @app.get("/health")
@@ -185,46 +241,89 @@ def health() -> dict:
     return {"status": "ok", "retention_days": RETENTION_DAYS, "timeout_sec": TIMEOUT_SEC,
             "max_bytes": MAX_BYTES, "user_max": USER_MAX, "ticket_max": TICKET_MAX,
             "jira_base_url": JIRA_BASE_URL, "engine": ENGINE_MODE,
-            "engine_alive": engine.alive() if ENGINE_MODE == "lsp" else False}
+            "engine_alive": engine.alive() if ENGINE_MODE == "lsp" else False,
+            "personal_tokens": True}
 
 
-@app.post("/check", dependencies=[Depends(require_token)])
-def check_text(body: TextCheck, request: Request) -> dict:
+@app.post("/check")
+def check_text(body: TextCheck, request: Request,
+               auth: AuthContext = Depends(require_auth)) -> dict:
     name = check_filename(body.filename)
-    user = clean_user(body.user)
+    user = resolve_user(body.user, auth)
     ticket = clean_ticket(body.ticket)
     return do_check(request, {name: body.text.encode("utf-8")}, source="text",
                     user=user, ticket=ticket)
 
 
-@app.post("/check/file", dependencies=[Depends(require_token)])
+@app.post("/check/file")
 async def check_file(
     request: Request,
     file: UploadFile = File(...),
-    user: str = Form(..., description="Имя пользователя (обязательно), до 150 символов"),
+    user: str | None = Form(
+        None,
+        description="Имя пользователя: обязательно для мастер-токена; для персонального берётся из токена",
+    ),
     ticket: str | None = Form(None, description="Номер задачи в Jira (необязательно), до 50 символов"),
+    auth: AuthContext = Depends(require_auth),
 ) -> dict:
     name = check_filename(file.filename or "Module.bsl")
-    clean_u = clean_user(user)
+    clean_u = resolve_user(user, auth)
     clean_t = clean_ticket(ticket)
     data = await file.read(MAX_BYTES + 1)
     return do_check(request, {name: data}, source="file", user=clean_u, ticket=clean_t)
 
 
-@app.get("/api/journal", dependencies=[Depends(require_token)])
+@app.get("/api/journal")
 def api_journal(limit: int = 100, offset: int = 0,
-                user: str | None = None, ticket: str | None = None) -> list[dict]:
+                user: str | None = None, ticket: str | None = None,
+                auth: AuthContext = Depends(require_auth)) -> list[dict]:
     limit = max(1, min(limit, 500))
     return journal.list(limit=limit, offset=max(0, offset),
                         user=(user or "").strip() or None,
                         ticket=(ticket or "").strip() or None)
 
 
-@app.get("/api/stats", dependencies=[Depends(require_token)])
-def api_stats(days: int = 30, user: str | None = None, ticket: str | None = None) -> dict:
+@app.get("/api/stats")
+def api_stats(days: int = 30, user: str | None = None, ticket: str | None = None,
+              auth: AuthContext = Depends(require_auth)) -> dict:
     return journal.stats(days=max(1, min(days, RETENTION_DAYS)),
                          user=(user or "").strip() or None,
                          ticket=(ticket or "").strip() or None)
+
+
+@app.post("/api/tokens", status_code=201)
+def create_token(body: TokenCreate, auth: AuthContext = Depends(require_master)) -> dict:
+    user = clean_user(body.user)
+    name = clean_token_name(body.name)
+    return tokens.create(user=user, name=name, created_by=auth.kind, enabled=body.enabled)
+
+
+@app.get("/api/tokens")
+def list_tokens(auth: AuthContext = Depends(require_master)) -> list[dict]:
+    return tokens.list()
+
+
+@app.post("/api/tokens/{token_id}/enable")
+def enable_token(token_id: int, auth: AuthContext = Depends(require_master)) -> dict:
+    row = tokens.set_enabled(token_id, True)
+    if row is None:
+        raise HTTPException(status_code=404, detail="токен не найден")
+    return row
+
+
+@app.post("/api/tokens/{token_id}/disable")
+def disable_token(token_id: int, auth: AuthContext = Depends(require_master)) -> dict:
+    row = tokens.set_enabled(token_id, False)
+    if row is None:
+        raise HTTPException(status_code=404, detail="токен не найден")
+    return row
+
+
+@app.delete("/api/tokens/{token_id}")
+def delete_token(token_id: int, auth: AuthContext = Depends(require_master)) -> dict:
+    if not tokens.delete(token_id):
+        raise HTTPException(status_code=404, detail="токен не найден")
+    return {"deleted": True, "id": token_id}
 
 
 @app.get("/ui", response_class=HTMLResponse)

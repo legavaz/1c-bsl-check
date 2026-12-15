@@ -3,6 +3,8 @@
 Поля user (обязательное в API, до 150) и ticket (необязательное, до 50) — для разбивки статистики.
 """
 
+from __future__ import annotations
+
 import json
 import sqlite3
 from datetime import datetime, timedelta, timezone

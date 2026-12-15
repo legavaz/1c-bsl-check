@@ -29,7 +29,7 @@ OpenCode ──stdio──▶ BSL check lega (Node) ──HTTP──▶ bsl-api 
 | Переменная | По умолчанию | Смысл |
 |---|---|---|
 | `BSL_SERVICE_TOKEN` | — (обязательна) | общий токен команды (значение в `DEPLOY.local.md`) |
-| `BSL_SERVICE_URL` | `http://192.168.1.51:8080` | адрес сервиса |
+| `BSL_SERVICE_URL` | `http://192.168.1.62:8080` | адрес сервиса |
 | `BSL_USER` | — | имя пользователя вручную (если не нужно имя из Windows) |
 | `BSL_CLIENT_TIMEOUT_MS` | `180000` | таймаут одного запроса |
 
@@ -40,6 +40,9 @@ OpenCode ──stdio──▶ BSL check lega (Node) ──HTTP──▶ bsl-api 
 ```
 
 После установки переменной перезапустите OpenCode, чтобы он её подхватил.
+
+Если используется персональный токен из `/api/tokens`, он привязан к владельцу: имя, которое MCP отправляет
+в поле `user` (`BSL_USER` или `USERNAME` Windows), должно совпадать с владельцем токена, иначе сервис вернёт `403`.
 
 ## Подключение в OpenCode
 
@@ -58,7 +61,7 @@ OpenCode ──stdio──▶ BSL check lega (Node) ──HTTP──▶ bsl-api 
 ## Проверка вручную
 
 ```powershell
-cd "E:\project\1c-bsl-check\bsl-mcp"
+cd "D:\project\1c-bsl-check\bsl-mcp"
 npm install        # один раз
 npm start          # логи в stderr: [bsl-check-mcp] started; service=..., token=set, user=...
 ```

@@ -1,0 +1,8 @@
+.token
+.portainer.pass
+.env
+tests/
+__pycache__/
+*.pyc
+*.pyo
+*.md

@@ -6,11 +6,11 @@
 > Этот README описывает batch-проверку каталогов через `bsl-check.sh`.
 
 Статический анализ исходников 1С на языке BSL через **BSL Language Server**,
-запускаемый в Docker на VM `kali` (`192.168.1.51`).
+запускаемый в Docker на VM `ubuntu-server` (`192.168.1.62`).
 
 **Назначение:** отправить серверу скрипты (`.bsl`) — получить отчёт о замечаниях.
 Интерактивный MCP-режим локального BSL **отключён** (`enabled: false` в
-`E:\project\0509 git converter\opencode.json`), используется только batch-проверка.
+`D:\project\0509 git converter\opencode.json`), используется только batch-проверка.
 
 > Версия jar: **1.0.7** (ваш `C:\tools\bsl\bsl-language-server.jar`).
 > Java в образе: Eclipse Temurin **21** (поддерживаются 17/21/23).
@@ -20,7 +20,7 @@
 ## 1. Архитектура
 
 ```
-Windows 192.168.1.57                     VM VirtualBox kali 192.168.1.51
+Windows 192.168.1.57                     VM VMware ubuntu-server 192.168.1.62
 ┌──────────────────────────────┐         ┌─────────────────────────────────────────┐
 │ E:\rep  (исходники 1С, .bsl) │  SMB    │ /srv/rep   (CIFS-монтирование шары)     │
 │  шара \\192.168.1.57\rep     │────────▶│            │ (ro/rw)                     │
@@ -81,7 +81,7 @@ Jar копируется на VM так:
 # с Windows (Git bash):
 scp -i /c/Users/lega/.ssh/opencode_vm \
   "/c/tools/bsl/bsl-language-server.jar" \
-  kali@kali:/home/kali/bsl-docker/dist/
+  lega@192.168.1.62:/home/kali/bsl-docker/dist/
 ```
 
 ## 4. Доступ к исходникам (SMB-шара `E:\rep`)
@@ -196,7 +196,7 @@ python3 /home/kali/bsl-docker/report-summary.py /srv/bsl-reports/bsl-json.json
 
 ## 11. Локальный MCP
 
-Отключён: в `E:\project\0509 git converter\opencode.json` у сервера
+Отключён: в `D:\project\0509 git converter\opencode.json` у сервера
 `bsl-language-server` стоит `"enabled": false`. Для задачи «проверить скрипты»
 интерактивный режим не нужен — используется `bsl-check.sh`/`bsl.sh` в Docker.
 Чтобы вернуть MCP, поставьте `"enabled": true` (или удалите атрибут) и перезапустите OpenCode.
